@@ -48,8 +48,14 @@ export default function AdminDashboard() {
   const [sameClassSlot2, setSameClassSlot2] = useState('');
   const [swapFac1, setSwapFac1] = useState('');
   const [swapFac2, setSwapFac2] = useState('');
+  const [swapFac1Search, setSwapFac1Search] = useState('');
+  const [swapFac2Search, setSwapFac2Search] = useState('');
+  const [onlyScheduledSwapFaculty, setOnlyScheduledSwapFaculty] = useState(true);
+  const [filterSwapByDateDay, setFilterSwapByDateDay] = useState(false);
   const [fac1Entries, setFac1Entries] = useState([]);
   const [fac2Entries, setFac2Entries] = useState([]);
+  const [loadingFac1Entries, setLoadingFac1Entries] = useState(false);
+  const [loadingFac2Entries, setLoadingFac2Entries] = useState(false);
   const [selectedEntry1, setSelectedEntry1] = useState('');
   const [selectedEntry2, setSelectedEntry2] = useState('');
   const [swapReason, setSwapReason] = useState('Mutual faculty schedule exchange');
@@ -238,28 +244,129 @@ export default function AdminDashboard() {
       .finally(() => setLoadingSameClassEntries(false));
   }, [sameClassSectionId, swapDate]);
 
+  const SWAP_DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+  const SWAP_DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const getSwapDateWeekdayIdx = (dateStr) => {
+    if (!dateStr) return 0;
+    const [y, m, d] = dateStr.split('-').map(Number);
+    if (!y || !m || !d) return 0;
+    const jsDay = new Date(Date.UTC(y, m - 1, d)).getUTCDay(); // 0=Sun..6=Sat
+    return jsDay === 0 ? 6 : jsDay - 1; // Python weekday: 0=Mon..6=Sun
+  };
+  const swapTargetWeekday = getSwapDateWeekdayIdx(swapDate);
+  const swapTargetDayName = SWAP_DAY_NAMES[swapTargetWeekday] || 'Monday';
+
+  const getFilteredSwapFaculty = (searchTerm) => {
+    const q = (searchTerm || '').trim().toLowerCase();
+    return allFaculty.filter(f => {
+      if (onlyScheduledSwapFaculty && typeof f.scheduled_classes_count === 'number' && f.scheduled_classes_count === 0) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        (f.name || '').toLowerCase().includes(q) ||
+        (f.department || '').toLowerCase().includes(q)
+      );
+    });
+  };
+
+  const swapFac1Options = getFilteredSwapFaculty(swapFac1Search);
+  const swapFac2Options = getFilteredSwapFaculty(swapFac2Search);
+
+  // Keep selectedEntry1/2 synced with visible filtered entries
+  const visibleFac1Entries = filterSwapByDateDay
+    ? fac1Entries.filter(e => e.day_of_week === swapTargetWeekday)
+    : fac1Entries;
+  const visibleFac2Entries = filterSwapByDateDay
+    ? fac2Entries.filter(e => e.day_of_week === swapTargetWeekday)
+    : fac2Entries;
+
   // --- Fetch Faculty Timetable Entries for Cross-Class Swaps ---
   useEffect(() => {
-    if (!swapFac1) { setFac1Entries([]); setSelectedEntry1(''); return; }
-    fetch(apiUrl(`/api/v1/timetables/faculty/${swapFac1}/`))
+    if (!swapFac1) {
+      setFac1Entries([]);
+      setSelectedEntry1('');
+      setLoadingFac1Entries(false);
+      return;
+    }
+    let cancelled = false;
+    setLoadingFac1Entries(true);
+    setFac1Entries([]);
+    setSelectedEntry1('');
+    fetch(apiUrl(`/api/v1/timetables/faculty/${swapFac1}/?date=${swapDate}`))
       .then(r => r.json())
       .then(d => {
-        setFac1Entries(d.entries || []);
-        if (d.entries && d.entries.length > 0) setSelectedEntry1(d.entries[0].id);
+        if (cancelled) return;
+        const validEntries = (d.entries || []).filter(
+          e => e.id && !String(e.id).startsWith('swap-') && !String(e.id).startsWith('sub-') && !e.is_relieved
+        );
+        setFac1Entries(validEntries);
+        const dayMatch = validEntries.find(e => e.day_of_week === swapTargetWeekday);
+        if (dayMatch) {
+          setSelectedEntry1(dayMatch.id);
+        } else if (!filterSwapByDateDay && validEntries.length > 0) {
+          setSelectedEntry1(validEntries[0].id);
+        } else {
+          setSelectedEntry1('');
+        }
       })
-      .catch(console.error);
-  }, [swapFac1]);
+      .catch(console.error)
+      .finally(() => {
+        if (!cancelled) setLoadingFac1Entries(false);
+      });
+    return () => { cancelled = true; };
+  }, [swapFac1, swapDate]);
 
   useEffect(() => {
-    if (!swapFac2) { setFac2Entries([]); setSelectedEntry2(''); return; }
-    fetch(apiUrl(`/api/v1/timetables/faculty/${swapFac2}/`))
+    if (!swapFac2) {
+      setFac2Entries([]);
+      setSelectedEntry2('');
+      setLoadingFac2Entries(false);
+      return;
+    }
+    let cancelled = false;
+    setLoadingFac2Entries(true);
+    setFac2Entries([]);
+    setSelectedEntry2('');
+    fetch(apiUrl(`/api/v1/timetables/faculty/${swapFac2}/?date=${swapDate}`))
       .then(r => r.json())
       .then(d => {
-        setFac2Entries(d.entries || []);
-        if (d.entries && d.entries.length > 0) setSelectedEntry2(d.entries[0].id);
+        if (cancelled) return;
+        const validEntries = (d.entries || []).filter(
+          e => e.id && !String(e.id).startsWith('swap-') && !String(e.id).startsWith('sub-') && !e.is_relieved
+        );
+        setFac2Entries(validEntries);
+        const dayMatch = validEntries.find(e => e.day_of_week === swapTargetWeekday);
+        if (dayMatch) {
+          setSelectedEntry2(dayMatch.id);
+        } else if (!filterSwapByDateDay && validEntries.length > 0) {
+          setSelectedEntry2(validEntries[0].id);
+        } else {
+          setSelectedEntry2('');
+        }
       })
-      .catch(console.error);
-  }, [swapFac2]);
+      .catch(console.error)
+      .finally(() => {
+        if (!cancelled) setLoadingFac2Entries(false);
+      });
+    return () => { cancelled = true; };
+  }, [swapFac2, swapDate]);
+
+  useEffect(() => {
+    if (visibleFac1Entries.length === 0) {
+      if (selectedEntry1) setSelectedEntry1('');
+    } else if (!visibleFac1Entries.some(e => e.id === selectedEntry1)) {
+      setSelectedEntry1(visibleFac1Entries[0].id);
+    }
+  }, [filterSwapByDateDay, fac1Entries]);
+
+  useEffect(() => {
+    if (visibleFac2Entries.length === 0) {
+      if (selectedEntry2) setSelectedEntry2('');
+    } else if (!visibleFac2Entries.some(e => e.id === selectedEntry2)) {
+      setSelectedEntry2(visibleFac2Entries[0].id);
+    }
+  }, [filterSwapByDateDay, fac2Entries]);
 
   const handleValidateSwap = async () => {
     setSwapError('');
@@ -284,6 +391,10 @@ export default function AdminDashboard() {
       const e2 = sameClassEntries.find(e => e.id === sameClassSlot2);
       if (!e1 || !e2) {
         setSwapError('Selected class slots could not be found.');
+        return;
+      }
+      if (!e1.faculty_id || !e2.faculty_id) {
+        setSwapError('Both selected class slots must have an assigned faculty member to perform a swap.');
         return;
       }
       payload = {
@@ -930,7 +1041,7 @@ export default function AdminDashboard() {
                       <option value="">-- Choose Class / Section ({sections.length} available) --</option>
                       {sections.map(s => (
                         <option key={s.id} value={s.id}>
-                          {s.full_name} ({s.department_code || 'AIML'})
+                          {s.full_name} ({s.department || 'AIML'})
                         </option>
                       ))}
                     </select>
@@ -1114,35 +1225,66 @@ export default function AdminDashboard() {
             {/* MODE 2: CROSS-CLASS FACULTY SWAP */}
             {swapMode === 'cross_class' && (
               <div className="space-y-4">
-                <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-700">
-                  <span className="font-bold">Cross-Class Faculty Swap:</span> Exchange scheduled classes between two teachers across different sections or times.
+                <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-700 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                  <div>
+                    <span className="font-bold">Cross-Class Faculty Swap:</span> Exchange scheduled classes between two teachers across different sections or times.
+                  </div>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <label className="inline-flex items-center gap-1.5 text-3xs font-semibold text-slate-700 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={onlyScheduledSwapFaculty}
+                        onChange={(e) => setOnlyScheduledSwapFaculty(e.target.checked)}
+                        className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                      />
+                      <span>Only teachers with classes ({allFaculty.filter(f => (f.scheduled_classes_count ?? 1) > 0).length})</span>
+                    </label>
+                    <label className="inline-flex items-center gap-1.5 text-3xs font-semibold text-slate-700 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={filterSwapByDateDay}
+                        onChange={(e) => setFilterSwapByDateDay(e.target.checked)}
+                        className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                      />
+                      <span>Only {swapTargetDayName} classes</span>
+                    </label>
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   <div>
                     <label className="block text-3xs font-bold uppercase tracking-wider text-slate-600 mb-1">
-                      1. Swap Date
+                      1. Swap Date ({swapTargetDayName})
                     </label>
                     <input
                       type="date"
                       value={swapDate}
-                      onChange={(e) => setSwapDate(e.target.value)}
+                      onChange={(e) => { setSwapDate(e.target.value); setSwapValidation(null); setSwapError(''); setSwapSuccess(''); }}
                       className="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 bg-white"
                     />
                   </div>
 
                   <div>
                     <label className="block text-3xs font-bold uppercase tracking-wider text-slate-600 mb-1">
-                      2. First Faculty Member
+                      2. First Faculty Member ({swapFac1Options.length})
                     </label>
+                    <input
+                      type="text"
+                      placeholder="Search Teacher 1 by name/dept..."
+                      value={swapFac1Search}
+                      onChange={(e) => setSwapFac1Search(e.target.value)}
+                      className="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-xs text-slate-800 bg-slate-50 mb-1.5"
+                    />
                     <select
                       value={swapFac1}
-                      onChange={(e) => setSwapFac1(e.target.value)}
+                      onChange={(e) => { setSwapFac1(e.target.value); setSwapValidation(null); setSwapError(''); setSwapSuccess(''); }}
                       className="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 bg-white"
                     >
-                      <option value="">-- Select Teacher 1 --</option>
-                      {allFaculty.map(f => (
-                        <option key={f.id} value={f.id}>{f.name} ({f.department})</option>
+                      <option value="">-- Select Teacher 1 ({swapFac1Options.length} available) --</option>
+                      {swapFac1Options.map(f => (
+                        <option key={f.id} value={f.id}>
+                          {f.name} ({f.department}{typeof f.scheduled_classes_count === 'number' ? ` • ${f.scheduled_classes_count} classes` : ''})
+                        </option>
                       ))}
                     </select>
                   </div>
@@ -1153,17 +1295,28 @@ export default function AdminDashboard() {
                     </label>
                     <select
                       value={selectedEntry1}
-                      onChange={(e) => setSelectedEntry1(e.target.value)}
-                      className="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 bg-white"
-                      disabled={!fac1Entries.length}
+                      onChange={(e) => { setSelectedEntry1(e.target.value); setSwapValidation(null); setSwapError(''); setSwapSuccess(''); }}
+                      className="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 bg-white disabled:bg-slate-100 disabled:text-slate-500"
+                      disabled={loadingFac1Entries || !visibleFac1Entries.length}
                     >
-                      <option value="">-- Choose Class Session ({fac1Entries.length}) --</option>
-                      {fac1Entries.map(e => (
+                      <option value="">
+                        {loadingFac1Entries
+                          ? 'Loading scheduled classes...'
+                          : `-- Choose Class Session (${visibleFac1Entries.length}) --`}
+                      </option>
+                      {visibleFac1Entries.map(e => (
                         <option key={e.id} value={e.id}>
-                          {e.section} | {e.subject} ({e.start_time}–{e.end_time})
+                          [{SWAP_DAY_SHORT[e.day_of_week] || 'Day'}] {String(e.start_time).slice(0, 5)}–{String(e.end_time).slice(0, 5)} | {e.section} | {e.subject} (Rm {e.room})
                         </option>
                       ))}
                     </select>
+                    {swapFac1 && !loadingFac1Entries && visibleFac1Entries.length === 0 && (
+                      <p className="text-3xs text-amber-700 mt-1">
+                        {fac1Entries.length > 0
+                          ? `No classes on ${swapTargetDayName} (${fac1Entries.length} on other days — uncheck "Only ${swapTargetDayName} classes").`
+                          : 'This faculty member has 0 scheduled classes in the active timetable.'}
+                      </p>
+                    )}
                   </div>
                 </div>
 
@@ -1183,16 +1336,25 @@ export default function AdminDashboard() {
 
                   <div>
                     <label className="block text-3xs font-bold uppercase tracking-wider text-slate-600 mb-1">
-                      5. Second Faculty Member
+                      5. Second Faculty Member ({swapFac2Options.length})
                     </label>
+                    <input
+                      type="text"
+                      placeholder="Search Teacher 2 by name/dept..."
+                      value={swapFac2Search}
+                      onChange={(e) => setSwapFac2Search(e.target.value)}
+                      className="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-xs text-slate-800 bg-slate-50 mb-1.5"
+                    />
                     <select
                       value={swapFac2}
-                      onChange={(e) => setSwapFac2(e.target.value)}
+                      onChange={(e) => { setSwapFac2(e.target.value); setSwapValidation(null); setSwapError(''); setSwapSuccess(''); }}
                       className="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 bg-white"
                     >
-                      <option value="">-- Select Teacher 2 --</option>
-                      {allFaculty.map(f => (
-                        <option key={f.id} value={f.id}>{f.name} ({f.department})</option>
+                      <option value="">-- Select Teacher 2 ({swapFac2Options.length} available) --</option>
+                      {swapFac2Options.map(f => (
+                        <option key={f.id} value={f.id}>
+                          {f.name} ({f.department}{typeof f.scheduled_classes_count === 'number' ? ` • ${f.scheduled_classes_count} classes` : ''})
+                        </option>
                       ))}
                     </select>
                   </div>
@@ -1203,17 +1365,28 @@ export default function AdminDashboard() {
                     </label>
                     <select
                       value={selectedEntry2}
-                      onChange={(e) => setSelectedEntry2(e.target.value)}
-                      className="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 bg-white"
-                      disabled={!fac2Entries.length}
+                      onChange={(e) => { setSelectedEntry2(e.target.value); setSwapValidation(null); setSwapError(''); setSwapSuccess(''); }}
+                      className="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 bg-white disabled:bg-slate-100 disabled:text-slate-500"
+                      disabled={loadingFac2Entries || !visibleFac2Entries.length}
                     >
-                      <option value="">-- Choose Class Session ({fac2Entries.length}) --</option>
-                      {fac2Entries.map(e => (
+                      <option value="">
+                        {loadingFac2Entries
+                          ? 'Loading scheduled classes...'
+                          : `-- Choose Class Session (${visibleFac2Entries.length}) --`}
+                      </option>
+                      {visibleFac2Entries.map(e => (
                         <option key={e.id} value={e.id}>
-                          {e.section} | {e.subject} ({e.start_time}–{e.end_time})
+                          [{SWAP_DAY_SHORT[e.day_of_week] || 'Day'}] {String(e.start_time).slice(0, 5)}–{String(e.end_time).slice(0, 5)} | {e.section} | {e.subject} (Rm {e.room})
                         </option>
                       ))}
                     </select>
+                    {swapFac2 && !loadingFac2Entries && visibleFac2Entries.length === 0 && (
+                      <p className="text-3xs text-amber-700 mt-1">
+                        {fac2Entries.length > 0
+                          ? `No classes on ${swapTargetDayName} (${fac2Entries.length} on other days — uncheck "Only ${swapTargetDayName} classes").`
+                          : 'This faculty member has 0 scheduled classes in the active timetable.'}
+                      </p>
+                    )}
                   </div>
                 </div>
               </div>

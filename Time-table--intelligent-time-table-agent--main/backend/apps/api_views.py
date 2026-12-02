@@ -698,13 +698,27 @@ def list_all_resources(request):
 @api_view(['GET'])
 def list_all_faculty(request):
     """
-    Returns all deduplicated faculty members ordered by name.
+    Returns all deduplicated faculty members ordered by name, including scheduled class count.
     """
     dept = request.GET.get('department')
     qs = Faculty.objects.filter(is_active=True).select_related('department')
     if dept and dept.upper() != 'ALL':
         qs = qs.filter(department__code__iexact=dept)
     qs = qs.order_by('full_name')
+
+    version = AvailabilityService.get_active_version()
+    entry_counts = {}
+    if version:
+        count_rows = (
+            TimetableEntry.objects.filter(
+                timetable_version=version,
+                is_active=True,
+                faculty__isnull=False,
+            )
+            .values('faculty_id')
+            .annotate(cnt=models.Count('id'))
+        )
+        entry_counts = {str(r['faculty_id']): r['cnt'] for r in count_rows}
 
     seen = set()
     result = []
@@ -713,13 +727,16 @@ def list_all_faculty(request):
         if norm in seen:
             continue
         seen.add(norm)
+        fid = str(f.id)
         result.append({
-            "id": str(f.id),
+            "id": fid,
             "name": f.full_name,
+            "faculty_code": f.faculty_code or '',
             "designation": f.designation or 'Faculty',
             "department": f.department.code if f.department else 'AIML',
             "is_outsourced": f.is_outsourced,
-            "faculty_type": f.faculty_type
+            "faculty_type": f.faculty_type,
+            "scheduled_classes_count": entry_counts.get(fid, 0),
         })
     return Response(result)
 
