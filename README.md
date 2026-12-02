@@ -181,7 +181,7 @@ Time-table-intelligent-time-table-agent/
 | --- | --- |
 | **Live Frontend (Render Static Site)** | https://smart-campus-timetable-ui.onrender.com |
 | **Live Backend API (Render Web Service)** | https://smart-campus-timetable-api.onrender.com |
-| **Backend Health Check** | https://smart-campus-timetable-api.onrender.com/api/v1/health/ |
+| **live demo** | https://smart-campus-timetable-ui.onrender.com |
 
 ### How Render Deployment Works
 - Both services are managed via the root [`render.yaml`](render.yaml) Blueprint:
