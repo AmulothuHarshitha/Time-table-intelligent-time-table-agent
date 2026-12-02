@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { apiUrl } from '../api';
 
 const PERIODS = [
   { id: 1, label: 'Period 1 (08:15 - 09:05)', start: '08:15', end: '09:05' },
@@ -33,7 +34,7 @@ export default function ClassroomAvailability() {
   const fetchResources = async () => {
     setLoading(true);
     try {
-      const url = `/api/v1/availability/resources/?day=${selectedDay}&period=${selectedPeriod}&type=${resType}`;
+      const url = apiUrl(`/api/v1/availability/resources/?day=${selectedDay}&period=${selectedPeriod}&type=${resType}`);
       const res = await fetch(url);
       if (res.ok) {
         const data = await res.json();

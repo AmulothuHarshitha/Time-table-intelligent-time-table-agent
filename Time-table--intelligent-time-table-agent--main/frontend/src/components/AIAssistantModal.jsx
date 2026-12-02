@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { apiUrl } from '../api';
 
 export default function AIAssistantModal({ isOpen, onClose }) {
   if (!isOpen) return null;
@@ -52,7 +53,7 @@ export default function AIAssistantModal({ isOpen, onClose }) {
       : (localStorage.getItem('groq_api_key') || '');
 
     try {
-      const res = await fetch('/api/v1/assistant/query/', {
+      const res = await fetch(apiUrl('/api/v1/assistant/query/'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

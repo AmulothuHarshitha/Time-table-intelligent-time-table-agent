@@ -1,5 +1,7 @@
 import datetime
 import json
+import os
+from django.conf import settings
 from django.db import models, transaction
 from rest_framework.views import APIView
 from rest_framework.response import Response
@@ -1889,3 +1891,34 @@ def resolve_timetable_clash_api(request, clash_id):
         "message": f"Clash {clash_id} successfully marked as resolved",
         "clash_id": str(clash.id)
     })
+
+
+@api_view(['GET'])
+def health_check(request):
+    """
+    Lightweight health-check endpoint for Render readiness and DB verification.
+    Never exposes secrets or API keys.
+    """
+    try:
+        counts = {
+            "sections": AcademicSection.objects.count(),
+            "faculty": Faculty.objects.filter(is_active=True).count(),
+            "resources": Resource.objects.count(),
+            "timetable_entries": TimetableEntry.objects.filter(is_active=True).count(),
+        }
+        groq_configured = bool(
+            os.environ.get("GROQ_API_KEY") or getattr(settings, "GROQ_API_KEY", "")
+        )
+        return Response({
+            "status": "ok",
+            "database": "connected",
+            "groq_configured": groq_configured,
+            "groq_model": getattr(settings, "GROQ_MODEL", os.environ.get("GROQ_MODEL", "")),
+            "counts": counts,
+        }, status=status.HTTP_200_OK)
+    except Exception as exc:
+        return Response({
+            "status": "error",
+            "database": "error",
+            "detail": str(exc),
+        }, status=status.HTTP_503_SERVICE_UNAVAILABLE)

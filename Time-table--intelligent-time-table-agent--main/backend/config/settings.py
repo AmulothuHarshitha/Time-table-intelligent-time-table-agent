@@ -23,9 +23,21 @@ for env_file in [BASE_DIR / '.env', BASE_DIR.parent / '.env']:
         except Exception:
             pass
 
-SECRET_KEY = 'django-insecure-g=xrtqp)kcm_%n(+8g_iny!-2iwfgy!1*s1c2c6gvay+8cd4_6'
-DEBUG = True
-ALLOWED_HOSTS = ['*']
+SECRET_KEY = os.environ.get(
+    'SECRET_KEY',
+    'django-insecure-g=xrtqp)kcm_%n(+8g_iny!-2iwfgy!1*s1c2c6gvay+8cd4_6',
+)
+DEBUG = os.environ.get('DEBUG', 'True').lower() in ('true', '1', 'yes')
+
+_allowed_hosts_env = os.environ.get('ALLOWED_HOSTS', '').strip()
+if _allowed_hosts_env:
+    ALLOWED_HOSTS = [h.strip() for h in _allowed_hosts_env.split(',') if h.strip()]
+else:
+    ALLOWED_HOSTS = ['*']
+
+_render_hostname = os.environ.get('RENDER_EXTERNAL_HOSTNAME', '').strip()
+if _render_hostname and '*' not in ALLOWED_HOSTS and _render_hostname not in ALLOWED_HOSTS:
+    ALLOWED_HOSTS.append(_render_hostname)
 
 INSTALLED_APPS = [
     'django.contrib.admin',
@@ -120,7 +132,19 @@ USE_TZ = True
 STATIC_URL = 'static/'
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
-CORS_ALLOW_ALL_ORIGINS = True
+_cors_origins_env = os.environ.get('CORS_ALLOWED_ORIGINS', '').strip()
+if _cors_origins_env:
+    CORS_ALLOWED_ORIGINS = [
+        o.strip() if o.strip().startswith(('http://', 'https://')) else f"https://{o.strip()}"
+        for o in _cors_origins_env.split(',')
+        if o.strip()
+    ]
+    CORS_ALLOW_ALL_ORIGINS = os.environ.get('CORS_ALLOW_ALL_ORIGINS', 'False').lower() in ('true', '1', 'yes')
+    CSRF_TRUSTED_ORIGINS = list(CORS_ALLOWED_ORIGINS)
+else:
+    CORS_ALLOWED_ORIGINS = []
+    CORS_ALLOW_ALL_ORIGINS = os.environ.get('CORS_ALLOW_ALL_ORIGINS', 'True').lower() in ('true', '1', 'yes')
+
 CORS_ALLOW_CREDENTIALS = True
 
 REST_FRAMEWORK = {

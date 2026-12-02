@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import AvailabilityInfoModal from './AvailabilityInfoModal';
+import { apiUrl } from '../api';
 
 export default function Dashboard({ setActiveTab, openChat, stats }) {
   const [liveData, setLiveData] = useState(null);
@@ -7,7 +8,7 @@ export default function Dashboard({ setActiveTab, openChat, stats }) {
   const [showInfoModal, setShowInfoModal] = useState(false);
 
   useEffect(() => {
-    fetch('/api/v1/availability/live-dashboard/')
+    fetch(apiUrl('/api/v1/availability/live-dashboard/'))
       .then(res => res.json())
       .then(data => {
         setLiveData(data);

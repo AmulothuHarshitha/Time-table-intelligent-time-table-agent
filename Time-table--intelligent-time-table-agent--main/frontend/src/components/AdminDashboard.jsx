@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import AvailabilityInfoModal from './AvailabilityInfoModal';
+import { apiUrl } from '../api';
 
 export default function AdminDashboard() {
   const [activeAdminTab, setActiveAdminTab] = useState('exceptions'); // 'exceptions', 'swaps', 'substitutions', 'clashes', 'audit'
@@ -93,7 +94,7 @@ export default function AdminDashboard() {
 
   const fetchSections = async () => {
     try {
-      const res = await fetch('/api/v1/timetables/sections/');
+      const res = await fetch(apiUrl('/api/v1/timetables/sections/'));
       if (res.ok) setSections(await res.json());
     } catch (e) {
       console.error(e);
@@ -103,7 +104,7 @@ export default function AdminDashboard() {
   const fetchExceptions = async () => {
     try {
       setLoadingExceptions(true);
-      const res = await fetch('/api/v1/timetables/exceptions/');
+      const res = await fetch(apiUrl('/api/v1/timetables/exceptions/'));
       if (res.ok) setExceptions(await res.json());
     } catch (e) {
       console.error(e);
@@ -115,7 +116,7 @@ export default function AdminDashboard() {
   const fetchAuditLogs = async () => {
     try {
       setLoadingAudit(true);
-      const res = await fetch('/api/v1/audit/logs/');
+      const res = await fetch(apiUrl('/api/v1/audit/logs/'));
       if (res.ok) setAuditLogs(await res.json());
     } catch (e) {
       console.error(e);
@@ -127,8 +128,8 @@ export default function AdminDashboard() {
   const fetchFacultyAndResources = async () => {
     try {
       const [fRes, rRes] = await Promise.all([
-        fetch('/api/v1/faculty/all/'),
-        fetch('/api/v1/resources/all/')
+        fetch(apiUrl('/api/v1/faculty/all/')),
+        fetch(apiUrl('/api/v1/resources/all/'))
       ]);
       if (fRes.ok) setAllFaculty(await fRes.json());
       if (rRes.ok) setAllResources(await rRes.json());
@@ -140,7 +141,7 @@ export default function AdminDashboard() {
   const fetchSwaps = async () => {
     try {
       setLoadingSwaps(true);
-      const res = await fetch('/api/v1/timetables/swaps/');
+      const res = await fetch(apiUrl('/api/v1/timetables/swaps/'));
       if (res.ok) setSwaps(await res.json());
     } catch (e) {
       console.error(e);
@@ -151,7 +152,7 @@ export default function AdminDashboard() {
 
   const fetchClashesSummary = async () => {
     try {
-      const res = await fetch('/api/v1/timetables/clashes/summary/');
+      const res = await fetch(apiUrl('/api/v1/timetables/clashes/summary/'));
       if (res.ok) setClashesSummary(await res.json());
     } catch (e) {
       console.error(e);
@@ -165,7 +166,7 @@ export default function AdminDashboard() {
       if (clashTypeFilter !== 'ALL') params.append('clash_type', clashTypeFilter);
       if (clashStatusFilter !== 'ALL') params.append('status', clashStatusFilter);
 
-      const res = await fetch(`/api/v1/timetables/clashes/?${params.toString()}`);
+      const res = await fetch(apiUrl(`/api/v1/timetables/clashes/?${params.toString()}`));
       if (res.ok) setClashes(await res.json());
     } catch (e) {
       console.error(e);
@@ -181,7 +182,7 @@ export default function AdminDashboard() {
   const handleRunClashScan = async () => {
     setScanningClashes(true);
     try {
-      const res = await fetch('/api/v1/timetables/clashes/scan/', { method: 'POST' });
+      const res = await fetch(apiUrl('/api/v1/timetables/clashes/scan/'), { method: 'POST' });
       if (res.ok) {
         await Promise.all([fetchClashesSummary(), fetchClashes(), fetchAuditLogs()]);
       }
@@ -194,7 +195,7 @@ export default function AdminDashboard() {
 
   const handleResolveClash = async (clashId) => {
     try {
-      const res = await fetch(`/api/v1/timetables/clashes/${clashId}/resolve/`, {
+      const res = await fetch(apiUrl(`/api/v1/timetables/clashes/${clashId}/resolve/`), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ resolution_notes: resolutionNotes || 'Resolved by Administrator' })
@@ -218,7 +219,7 @@ export default function AdminDashboard() {
       return;
     }
     setLoadingSameClassEntries(true);
-    fetch(`/api/v1/timetables/entries/search/?date=${swapDate}&section_id=${sameClassSectionId}`)
+    fetch(apiUrl(`/api/v1/timetables/entries/search/?date=${swapDate}&section_id=${sameClassSectionId}`))
       .then(r => r.json())
       .then(data => {
         setSameClassEntries(data || []);
@@ -240,7 +241,7 @@ export default function AdminDashboard() {
   // --- Fetch Faculty Timetable Entries for Cross-Class Swaps ---
   useEffect(() => {
     if (!swapFac1) { setFac1Entries([]); setSelectedEntry1(''); return; }
-    fetch(`/api/v1/timetables/faculty/${swapFac1}/`)
+    fetch(apiUrl(`/api/v1/timetables/faculty/${swapFac1}/`))
       .then(r => r.json())
       .then(d => {
         setFac1Entries(d.entries || []);
@@ -251,7 +252,7 @@ export default function AdminDashboard() {
 
   useEffect(() => {
     if (!swapFac2) { setFac2Entries([]); setSelectedEntry2(''); return; }
-    fetch(`/api/v1/timetables/faculty/${swapFac2}/`)
+    fetch(apiUrl(`/api/v1/timetables/faculty/${swapFac2}/`))
       .then(r => r.json())
       .then(d => {
         setFac2Entries(d.entries || []);
@@ -312,7 +313,7 @@ export default function AdminDashboard() {
 
     setValidatingSwap(true);
     try {
-      const res = await fetch('/api/v1/timetables/swaps/validate/', {
+      const res = await fetch(apiUrl('/api/v1/timetables/swaps/validate/'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
@@ -358,7 +359,7 @@ export default function AdminDashboard() {
     }
 
     try {
-      const res = await fetch('/api/v1/timetables/swaps/', {
+      const res = await fetch(apiUrl('/api/v1/timetables/swaps/'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
@@ -380,7 +381,7 @@ export default function AdminDashboard() {
   const handleRevokeSwap = async (swapId) => {
     if (!window.confirm('Are you sure you want to revoke this approved class swap?')) return;
     try {
-      const res = await fetch(`/api/v1/timetables/swaps/${swapId}/`, { method: 'DELETE' });
+      const res = await fetch(apiUrl(`/api/v1/timetables/swaps/${swapId}/`), { method: 'DELETE' });
       if (res.ok) {
         fetchSwaps();
         fetchAuditLogs();
@@ -393,7 +394,7 @@ export default function AdminDashboard() {
   // --- Fetch Entries for Absent Faculty in Substitution Tab ---
   useEffect(() => {
     if (!subAbsentFacultyId) { setAbsentFacultyEntries([]); setSelectedSubEntryId(''); setEligibleSubstitutesData(null); return; }
-    fetch(`/api/v1/timetables/faculty/${subAbsentFacultyId}/`)
+    fetch(apiUrl(`/api/v1/timetables/faculty/${subAbsentFacultyId}/`))
       .then(r => r.json())
       .then(d => {
         setAbsentFacultyEntries(d.entries || []);
@@ -411,7 +412,7 @@ export default function AdminDashboard() {
     setSubSuccess('');
     setLoadingEligible(true);
     try {
-      const res = await fetch(`/api/v1/timetables/substitutions/eligible-faculty/?entry_id=${selectedSubEntryId}&date=${subDate}`);
+      const res = await fetch(apiUrl(`/api/v1/timetables/substitutions/eligible-faculty/?entry_id=${selectedSubEntryId}&date=${subDate}`));
       if (res.ok) {
         const data = await res.json();
         setEligibleSubstitutesData(data);
@@ -435,7 +436,7 @@ export default function AdminDashboard() {
     setSubmittingSub(true);
 
     try {
-      const res = await fetch('/api/v1/timetables/exceptions/', {
+      const res = await fetch(apiUrl('/api/v1/timetables/exceptions/'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -473,7 +474,7 @@ export default function AdminDashboard() {
         if (departmentFilter && departmentFilter !== 'ALL') params.append('department', departmentFilter);
         if (entrySearch) params.append('q', entrySearch);
 
-        const res = await fetch(`/api/v1/timetables/entries/search/?${params.toString()}`);
+        const res = await fetch(apiUrl(`/api/v1/timetables/entries/search/?${params.toString()}`));
         if (res.ok) {
           const data = await res.json();
           setAvailableEntries(data);
@@ -543,7 +544,7 @@ export default function AdminDashboard() {
         new_end_time: newEndTime || null
       };
 
-      const res = await fetch('/api/v1/timetables/exceptions/', {
+      const res = await fetch(apiUrl('/api/v1/timetables/exceptions/'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
@@ -568,7 +569,7 @@ export default function AdminDashboard() {
   const handleDeleteException = async (id) => {
     if (!window.confirm('Revoke this schedule exception and restore normal timetable rules?')) return;
     try {
-      const res = await fetch(`/api/v1/timetables/exceptions/${id}/`, { method: 'DELETE' });
+      const res = await fetch(apiUrl(`/api/v1/timetables/exceptions/${id}/`), { method: 'DELETE' });
       if (res.ok) {
         fetchExceptions();
         fetchAuditLogs();

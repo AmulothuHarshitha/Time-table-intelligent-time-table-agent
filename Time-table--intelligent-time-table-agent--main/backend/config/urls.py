@@ -8,6 +8,7 @@ from django.urls import path
 from django.shortcuts import render
 
 from apps.api_views import (
+    health_check,
     get_current_availability,
     search_faculty_availability,
     search_resource_availability,
@@ -59,6 +60,7 @@ urlpatterns = [
     path('admin/', admin.site.urls),
     path('', index_view, name='index-app'),
     path('assets/<path:path>', serve, {'document_root': assets_dir}),
+    path('api/v1/health/', health_check, name='health-check'),
 
     # Metadata & Reference APIs
     path('api/v1/academics/departments/', list_departments, name='list-departments'),

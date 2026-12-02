@@ -1,0 +1,39 @@
+services:
+  - type: web
+    name: smart-campus-timetable-api
+    runtime: python
+    region: singapore
+    plan: free
+    branch: main
+    rootDir: Time-table--intelligent-time-table-agent--main/backend
+    buildCommand: "pip install -r requirements.txt && python manage.py migrate --noinput"
+    startCommand: "gunicorn config.wsgi:application --bind 0.0.0.0:$PORT"
+    healthCheckPath: /api/v1/health/
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
+      - key: DEBUG
+        value: "False"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GROQ_MODEL
+        value: qwen/qwen3.8-27b
+      - key: CORS_ALLOWED_ORIGINS
+        sync: false
+
+  - type: web
+    name: smart-campus-timetable-ui
+    runtime: static
+    branch: main
+    rootDir: Time-table--intelligent-time-table-agent--main/frontend
+    buildCommand: "npm ci && npm run build"
+    staticPublishPath: dist
+    envVars:
+      - key: VITE_API_BASE_URL
+        sync: false
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html

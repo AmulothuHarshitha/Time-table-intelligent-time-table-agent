@@ -401,7 +401,8 @@ class TimetableRAGService:
 
         try:
             from groq import Groq
-            client = Groq(api_key=groq_api_key, timeout=6.0)
+            groq_timeout = float(os.environ.get("GROQ_TIMEOUT", "15.0"))
+            client = Groq(api_key=groq_api_key, timeout=groq_timeout)
 
             model_to_use = getattr(settings, 'GROQ_MODEL', None) or os.environ.get("GROQ_MODEL", "qwen/qwen3.8-27b")
 

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { apiUrl } from '../api';
 
 const PERIODS = [
   { id: 1, label: 'Period 1 (08:15 - 09:05)', start: '08:15', end: '09:05' },
@@ -33,7 +34,7 @@ export default function FacultyAvailability() {
 
   // Fetch departments list for the dropdown filter
   useEffect(() => {
-    fetch('/api/v1/academics/departments/')
+    fetch(apiUrl('/api/v1/academics/departments/'))
       .then(res => res.json())
       .then(data => {
         if (Array.isArray(data)) {
@@ -57,7 +58,7 @@ export default function FacultyAvailability() {
         params.append('name', searchQuery.trim());
       }
 
-      const res = await fetch(`/api/v1/availability/faculty/?${params.toString()}`);
+      const res = await fetch(apiUrl(`/api/v1/availability/faculty/?${params.toString()}`));
       if (res.ok) {
         const data = await res.json();
         // Client-side safety deduplication by normalized name

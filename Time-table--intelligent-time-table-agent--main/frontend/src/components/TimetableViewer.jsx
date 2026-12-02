@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { apiUrl } from '../api';
 
 export default function TimetableViewer() {
   const [viewMode, setViewMode] = useState('section'); // 'section' | 'faculty' | 'resource'
@@ -23,7 +24,7 @@ export default function TimetableViewer() {
   // Initial loads
   useEffect(() => {
     // Fetch sections
-    fetch('/api/v1/timetables/sections/')
+    fetch(apiUrl('/api/v1/timetables/sections/'))
       .then(res => res.json())
       .then(data => {
         setSections(data);
@@ -33,7 +34,7 @@ export default function TimetableViewer() {
       });
 
     // Fetch faculty list
-    fetch('/api/v1/faculty/all/')
+    fetch(apiUrl('/api/v1/faculty/all/'))
       .then(res => res.json())
       .then(data => {
         setFacultyList(data);
@@ -43,7 +44,7 @@ export default function TimetableViewer() {
       });
 
     // Fetch resources list
-    fetch('/api/v1/resources/all/')
+    fetch(apiUrl('/api/v1/resources/all/'))
       .then(res => res.json())
       .then(data => {
         setResourceList(data);
@@ -59,11 +60,11 @@ export default function TimetableViewer() {
     let url = '';
 
     if (viewMode === 'section' && selectedSecId) {
-      url = `/api/v1/timetables/sections/${selectedSecId}/`;
+      url = apiUrl(`/api/v1/timetables/sections/${selectedSecId}/`);
     } else if (viewMode === 'faculty' && selectedFacId) {
-      url = `/api/v1/timetables/faculty/${selectedFacId}/`;
+      url = apiUrl(`/api/v1/timetables/faculty/${selectedFacId}/`);
     } else if (viewMode === 'resource' && selectedResId) {
-      url = `/api/v1/timetables/resources/${selectedResId}/`;
+      url = apiUrl(`/api/v1/timetables/resources/${selectedResId}/`);
     }
 
     if (!url) {
