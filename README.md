@@ -247,8 +247,6 @@ npm run dev
 ### Localhost URLs
 - **Frontend (Vite):** `http://localhost:5173`
 - **Backend API (Django):** `http://127.0.0.1:8000`
-- **live demo:** `https://smart-campus-timetable-ui.onrender.com`
-
 ---
 
 ## 8. Environment Variables
