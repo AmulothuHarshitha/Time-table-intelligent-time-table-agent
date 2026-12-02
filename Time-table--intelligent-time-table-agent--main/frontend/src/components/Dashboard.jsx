@@ -27,8 +27,8 @@ export default function Dashboard({ setActiveTab, openChat, stats }) {
     },
     {
       title: 'Teaching Faculty',
-      value: '217 Members',
-      subtitle: 'Deduplicated Faculty, TAs & Staff across all branches',
+      value: `${liveData?.faculty?.total ?? 213} Members`,
+      subtitle: 'Active Faculty, TAs & Trainers across all branches',
       color: 'border-emerald-500',
       action: () => setActiveTab('faculty')
     },
